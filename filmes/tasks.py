@@ -4,6 +4,8 @@ from celery.exceptions import SoftTimeLimitExceeded
 import logging, shutil, tempfile, os, math
 from celery import shared_task
 from datetime import timedelta
+from pathlib import Path
+
 
 logger = logging.getLogger(__name__)
 
@@ -81,56 +83,52 @@ def generate_video_sprites_task(self, object_id, model_type):
     try:
         if model_type == "movie":
             instance = Movies.objects.get(id=object_id)
-            input_path = instance.file_movie.path
-            field_name = instance.file_movie.name
+            file_field = instance.file_movie
         else:
             instance = Episode.objects.get(id=object_id)
-            input_path = instance.file_episode.path
-            field_name = instance.file_episode.name
+            file_field = instance.file_episode
+        
+        input_path = Path(file_field.path)
+        field_name = Path(file_field.name)
     except (Movies.DoesNotExist, Episode.DoesNotExist):
         return
 
     temp_dir = tempfile.mkdtemp()
 
     try:
-        duration = get_video_duration(input_path)
+        duration = get_video_duration(str(input_path))
 
         if duration <= 0:
             return
 
-        generate_video_sprites(instance, input_path, temp_dir)
+        generate_video_sprites(instance, str(input_path), str(temp_dir))
 
-        final_dir = os.path.join(os.path.dirname(input_path), "sprites")
-        os.makedirs(final_dir, exist_ok=True)
+        final_dir = input_path.parent / "sprites"
+        final_dir.mkdir(parents=True, exist_ok=True)
+        for file_p in temp_dir.iterdir():
+            if file_p.is_file():
+                shutil.move(str(file_p), str(final_dir / file_p.name))
 
-        for filename in os.listdir(temp_dir):
-            shutil.move(
-                os.path.join(temp_dir, filename), os.path.join(final_dir, filename)
-            )
+        field_dir = field_name.parent
+        relative_image_path = (field_dir / "sprites" / "sprite.jpg").as_posix()
+        relative_vtt_path = (field_dir / "sprites" / "thumbnails.vtt").as_posix()
 
-            field_dir = os.path.dirname(field_name)
-            relative_image_path = os.path.join(
-                field_dir, "sprites", "sprite.jpg"
-            ).replace("\\", "/")
-            relative_vtt_path = os.path.join(
-                field_dir, "sprites", "thumbnails.vtt"
-            ).replace("\\", "/")
-
-            VideoSprite.objects.update_or_create(
-                movie=instance if model_type == "movie" else None,
-                episode=instance if model_type == "episode" else None,
-                defaults={
-                    "start_time": 0,
-                    "end_time": duration,
-                    "interval": 10,
-                    "columns": 5,
-                    "rows": math.ceil((duration / 10) / 5),
-                    "frame_width": 160,
-                    "image": relative_image_path,
-                },
-            )
-            instance.sprite_vtt = relative_vtt_path
-            instance.save(update_fields=["sprite_vtt"])
+        VideoSprite.objects.update_or_create(
+            movie=instance if model_type == "movie" else None,
+            episode=instance if model_type == "episode" else None,
+            defaults={
+                "start_time": 0,
+                "end_time": duration,
+                "interval": 10,
+                "columns": 5,
+                "rows": math.ceil((duration / 10) / 5),
+                "frame_width": 160,
+                "image": relative_image_path,
+            },
+        )
+        
+        instance.sprite_vtt = relative_vtt_path
+        instance.save(update_fields=["sprite_vtt"])
     except SoftTimeLimitExceeded:
         logger.exception(f"Tempo esgotado para gerar sprites de {object_id}")
     except Exception:

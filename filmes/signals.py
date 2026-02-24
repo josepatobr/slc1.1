@@ -23,7 +23,7 @@ def movie_post_save(sender, instance, created, **kwargs):
     else:
         logger.error("erro na hora da criação")
         print("mensagem 2")
-        return
+        
 
     if not instance.hls_file:
         transaction.on_commit(
@@ -32,7 +32,7 @@ def movie_post_save(sender, instance, created, **kwargs):
     else: 
         logger.error("erro ao processar para hls")
         print("mensagem 3")
-        return
+        
 
     if not instance.sprite_vtt:
         transaction.on_commit(
@@ -41,7 +41,7 @@ def movie_post_save(sender, instance, created, **kwargs):
     else: 
         logger.error("erro ao gerar sprites")
         print("mensagem 4")
-        return
+        
     
     
 @receiver(post_save, sender=Episode)
@@ -55,7 +55,7 @@ def episode_post_save(sender, instance, created, **kwargs):
             lambda: calculate_video_duration.delay(instance.id, "episode")
         )
     else:
-        return logger.error("erro na hora da criação")
+        logger.error("erro na hora da criação")
 
 
     if not instance.hls_file:
@@ -63,7 +63,7 @@ def episode_post_save(sender, instance, created, **kwargs):
             lambda: process_video_hls_task.delay(instance.id, "episode")
         )
     else: 
-        return logger.error("erro ao processar para hls")
+        logger.error("erro ao processar para hls")
 
 
     if not instance.sprite_vtt:
@@ -71,4 +71,4 @@ def episode_post_save(sender, instance, created, **kwargs):
             lambda: generate_video_sprites_task.delay(instance.id, "episode")
         )
     else: 
-        return logger.error("erro ao gerar sprites")
+        logger.error("erro ao gerar sprites")
