@@ -10,3 +10,18 @@ node_modules
 media
 # Virtual environments
 .venv
+
+# Vídeos e arquivos de mídia pesados
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.webm
+*.m4v
+*.ts
+*.m3u8
+
+# Subpastas específicas de vídeo/mídia (ajuste conforme o nome das suas pastas)
+static/videos/
+static/filmes/
+staticfiles/

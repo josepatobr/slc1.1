@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # SLC1.1 — Plataforma de Streaming
 
 Plataforma de streaming sob demanda desenvolvida em Django, construída como uma evolução arquitetural da versão anterior do SLC. O projeto foi reestruturado para lidar com uploads de arquivos pesados, processamento assíncrono de mídia, entrega adaptativa em HLS, assinaturas VIP e recomendações assistidas por IA.
@@ -133,3 +134,7 @@ Crie um arquivo `.env` na raiz do projeto com as seguintes chaves:
 - [x] Chat assistente de cinema e séries com OpenAI
 - [x] Finalização do módulo de séries (views, rotas e templates)
 - [ ] Bateria completa de testes automatizados e de integração
+=======
+# slc1.1
+Plataforma de streaming sob demanda desenvolvida em Django, construída como uma evolução arquitetural da versão anterior do SLC. O projeto foi reestruturado para lidar com uploads de arquivos pesados, processamento assíncrono de mídia, entrega adaptativa em HLS, assinaturas VIP e recomendações assistidas por IA. leia mais sobre no README.mb
+>>>>>>> a813749e0643877dc9950680a8a9aacb959078da
