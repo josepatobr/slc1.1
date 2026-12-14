@@ -14,18 +14,18 @@
                 <div class="lg:w-1/3 space-y-6 flex flex-col items-center">
                     <img 
                         src="{{ serie.serie_poster.url }}" 
-                        alt="{{ serie.name_serie }}" 
+                        alt="{{ serie.title_serie }}" 
                         class="w-full max-w-xs rounded-xl shadow-2xl"
                     >
                     
-                    <h1 class="text-4xl font-extrabold text-white text-center">{{ serie.name_serie }}</h1>
+                    <h1 class="text-4xl font-extrabold text-white text-center">{{ serie.title_serie }}</h1>
                     
                     <div class="bg-gray-700 p-6 rounded-lg shadow-xl w-full">
                         <h2 class="text-xl font-semibold mb-3 text-black border-b border-gray-600 pb-2">Gêneros</h2>
                         <div class="flex flex-wrap gap-2">
-                            {% for genero in serie.gender.all %}
+                            {% for genero in serie.gener_serie %}
                                 <span class="bg-blue-600 text-black text-xs font-semibold px-3 py-1 rounded-full">
-                                    {{ genero.gender }}
+                                    {{ genero.get_gener_serie_display }}
                                 </span>
                             {% endfor %}
                         </div>
@@ -78,7 +78,6 @@
                     
                 </div>
             </div>
-
         </div>
     </main>
 {% endblock 'body' %}

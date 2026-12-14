@@ -1,46 +1,35 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
-from django.views.decorators.csrf import csrf_exempt
-from django.http import JsonResponse
 from django.contrib import messages
-from django.conf import settings
-import os
+from .models import Movies, Series, Episode
 
 
-@csrf_exempt
-def upload_chunks(request):
-    get_file = request.FILES.get("file")
-    file_guide = request.POST.get("dzuuid")
-    chunk_index = int(request.POST.get("dzchunkindex", 0))
-    all_chunks = int(request.POST.get("dztotalchunkcount", 1))
-
-    temporary_path = os.path.join(settings.MEDIA_ROOT, "temp_chunks", file_guide)
-    os.makedirs(temporary_path, exist_ok=True)
-
-    with open(os.path.join(temporary_path, f"part_{chunk_index}"), "wb") as f:
-        for chunk in get_file.chunks():
-            f.write(chunk)
-
-    if chunk_index + 1 == all_chunks:
-        return JsonResponse({"status": "complete", "guid": file_guide})
-    return JsonResponse({"status": "uploading"})
-
-
-@login_required
+@login_required(login_url="/account_login/")
 def movie(request, id):
-    from .models import Movies
-
     user = request.user
-    if user.user_status == "user_comum":
-        messages.error(request, "Você precisa ser vip para acessar essa area.")
+    if not (user.is_vip or user.is_beta):
+        messages.error(request, "Você precisa ser vip ou beta teste para acessar essa area.")
         return redirect("home")
 
     movie = get_object_or_404(Movies, id=id)
 
-    return render(
-        request,
-        "movie.html",
-        {
-            "movie": movie,
-        },
-    )
+    return render(request, "movie.html", {"movie": movie})
+
+
+@login_required(login_url="/account_login/")
+def serie(request, id):
+    user = request.user
+    if not (user.is_vip or user.is_beta):
+        messages.error(request, "Você precisa ser vip ou beta teste para acessar essa area.")
+        return redirect("home")
+
+    serie_obj = get_object_or_404(Series, id=id)
+    episodes = Episode.objects.filter(serie=serie_obj).order_by("id")
+    episode = episodes.first()
+
+    contexto = {
+        "serie": serie_obj,
+        "episodes": episodes,
+        "episode": episode,
+    }
+    return render(request, "serie.html", contexto)

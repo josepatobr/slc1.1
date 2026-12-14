@@ -1,5 +1,4 @@
 from django.http import HttpResponse
-from ninja.security import django_auth
 from users.models import CustomUser
 from payment.models import Payment
 from django.conf import settings
@@ -8,7 +7,7 @@ import stripe
 
 
 stripe.api_key = getattr(settings, "KEY_SECRET_STRIPE")
-stripe_api = Router(auth=django_auth)
+stripe_api = Router()
 
 
 @stripe_api.post("stripe-webhook/")
@@ -29,7 +28,7 @@ def stripe_webhook(request):
         try:
             pagamento = Payment.objects.get(stripe_checkout_id=checkout_id)
 
-            pagamento.status = Payment.Status.PURCHASED
+            pagamento.status_payment = Payment.Status.PURCHASED
             pagamento.save()
 
             user = pagamento.user
@@ -54,7 +53,7 @@ def stripe_webhook(request):
         )
 
         if pagamento := Payment.objects.filter(stripe_checkout_id=checkout_id).first():
-            pagamento.status = Payment.Status.FAILED
+            pagamento.status_payment = Payment.Status.FAILED
             pagamento.save()
 
 
@@ -62,7 +61,7 @@ def stripe_webhook(request):
 def charge_saved_card(request, customer_id: str, payment_method_id: str):
     try:
         payment_intent = stripe.PaymentIntent.create(
-            amount="1099",
+            amount="100",
             currency="brl",
             customer=customer_id,
             payment_method=payment_method_id,
@@ -70,5 +69,5 @@ def charge_saved_card(request, customer_id: str, payment_method_id: str):
             confirm=True,
         )
         return {"status": "success", "id": payment_intent.id}
-    except stripe.error.CardError:
+    except stripe.CardError:
         return {"error": "Cartão recusado ou requer autenticação 3DS"}

@@ -1,8 +1,6 @@
-from .tasks import process_video_hls_task, calculate_video_duration
 from django.utils.translation import gettext_lazy as _
 from .utils import get_source_file_path
 from users.models import CustomUser
-from django.db import transaction
 from datetime import timedelta
 from django.db import models
 
@@ -24,6 +22,7 @@ class Genero(models.TextChoices):
 class Movies(models.Model):
     title_movie = models.CharField(max_length=200, blank=False, null=False)
     description = models.TextField(blank=False, null=False)
+    release_date = models.IntegerField(null=True, blank=True)
 
     status_movie = models.CharField(choices=Status, blank=False, null=False)
     gener_movie = models.CharField(choices=Genero, blank=True, null=True)
@@ -41,8 +40,11 @@ class Movies(models.Model):
             return int(self.duration_all.total_seconds() // 60)
         return 0
 
-    def save(self, *args, **kwargs):
-        super().save(*args, **kwargs)
+    @property
+    def hls_url(self):
+        if self.hls_file and self.file_movie:
+            return self.file_movie.storage.url(self.hls_file)
+        return None
 
 
 class MoviesWatched(models.Model):
@@ -57,13 +59,13 @@ class MoviesWatched(models.Model):
     )
 
     def __str__(self):
-        return f"{self.user.username} assistiu {self.movie_watched.title} em {self.watched_at.strftime('%Y-%m-%d')}"
+        return f"{self.user.email} assistiu {self.movie_watched.title_movie} em {self.watched_at.strftime('%Y-%m-%d')}"
 
 
 class Series(models.Model):
     title_serie = models.CharField(max_length=200)
     description = models.TextField()
-
+    serie_poster = models.ImageField(upload_to="series/posters/", blank=True, null=True)
     status_series = models.CharField(max_length=20, choices=Status.choices)
     gener_serie = models.CharField(choices=Genero, blank=True, null=True)
 
@@ -89,26 +91,7 @@ class Episode(models.Model):
         if self.duration_all:
             return int(self.duration_all.total_seconds() // 60)
         return 0
-
-    def save(self, *args, **kwargs):
-        is_new_video = False
-        if not self.pk:
-            is_new_video = True
-        else:
-            old_instance = Episode.objects.get(pk=self.pk)
-            if old_instance.file_episode != self.file_episode:
-                is_new_video = True
-
-        super().save(*args, **kwargs)
-
-        if is_new_video and self.file_episode:
-            transaction.on_commit(
-                lambda: calculate_video_duration.delay(self.id, "episode")
-            )
-            transaction.on_commit(
-                lambda: process_video_hls_task.delay(self.id, "episode")
-            )
-
+    
 
 class EpisodeWatched(models.Model):
     user = models.ForeignKey(
@@ -124,7 +107,7 @@ class EpisodeWatched(models.Model):
         ordering = ["-watched_at"]
 
     def __str__(self):
-        return f"{self.user.username} assistiu {self.episode_watched.title_episode}"
+        return f"{self.user.email} assistiu {self.episode_watched.title_episode}"
 
 
 class VideoSprite(models.Model):

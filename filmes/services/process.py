@@ -5,19 +5,22 @@ from filmes.utils import get_threads_count
 import logging, subprocess, os, shutil
 from typing import TYPE_CHECKING
 from pathlib import Path
+from filmes.services.sprites import get_video_metadata
+
 
 if TYPE_CHECKING:
     from filmes.models import Movies, Episode
 
 logger = logging.getLogger(__name__)
-
+getattr
 
 def _build_ffmpeg_command(
-    input_url: str,
-    output_dir: Path,
-    resolutions: list[dict],
-    fps: float,
-) -> list[str]:
+        input_url: str,
+        output_dir: Path,
+        resolutions: list[dict],
+        fps: float,
+    ) -> list[str]:
+    
     gop_size = str(int(fps * 2))
     split_count = len(resolutions)
 
@@ -131,7 +134,11 @@ def _upload_hls_files(instance: "Movies | Episode", output_dir: Path) -> str | N
         return None  
     
     
-    hls_storage = instance.hls_playlist.storage
+    source_field = getattr(instance, "file_movie", None) or getattr(instance, "file_episode", None)
+    if not source_field:
+        return None
+
+    hls_storage = source_field.storage
     bucket_name = hls_storage.bucket_name
     s3_client = hls_storage.connection.meta.client
 
@@ -171,12 +178,23 @@ def _upload_hls_files(instance: "Movies | Episode", output_dir: Path) -> str | N
 
 
 def process_video_to_hls(instance: "Movies | Episode", temp_dir: str):
-    input_url = normalize_local_s3_url_to_service(instance.source_file.url)
+    source_field = getattr(instance, "file_movie", None) or getattr(
+        instance, "file_episode", None
+    )
+    if not source_field:
+        logger.error("Ficheiro de vídeo não encontrado para %s #%s", type(instance).__name__, instance.id)
+        return
+    
+    input_url = normalize_local_s3_url_to_service(source_field.url)
 
     output_dir = Path(temp_dir) / "hls"
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    valid_resolutions = _get_target_resolutions(getattr["height"])
+    metadata = get_video_metadata(input_url) or {}
+    original_height = metadata.get("height") or 720
+    fps = float(metadata.get("fps") or 30.0)
+
+    valid_resolutions = _get_target_resolutions(int(original_height))
 
     logger.info(
         "Video %s: Generating resolutions: %s",
@@ -188,7 +206,7 @@ def process_video_to_hls(instance: "Movies | Episode", temp_dir: str):
         input_url,
         output_dir,
         valid_resolutions,
-        getattr("fps", 30.0),
+        fps,
     )
 
     try:
@@ -198,23 +216,22 @@ def process_video_to_hls(instance: "Movies | Episode", temp_dir: str):
             text=True,
             check=True,
         )
+
     except subprocess.CalledProcessError as e:
         logger.exception("FFmpeg error: %s", e.stderr, exc_info=e)
         shutil.rmtree(temp_dir, ignore_errors=True)
-        instance.save(update_fields=["status", "processing_error"])
         return
     except Exception as e:
         logger.exception("Unexpected error running FFmpeg", exc_info=e)
         shutil.rmtree(temp_dir, ignore_errors=True)
-        instance.save(update_fields=["status", "processing_error"])
         return
 
     relative_path = _upload_hls_files(instance, output_dir)
     if not relative_path:
         shutil.rmtree(temp_dir, ignore_errors=True)
-        instance.save(update_fields=["status", "processing_error"])
         return
 
-    instance.hls_playlist.name = relative_path
-    instance.save(update_fields=["status", "hls_playlist", "processing_error"])
+    instance.hls_file = relative_path
+    instance.save(update_fields=["hls_file"])
     shutil.rmtree(temp_dir, ignore_errors=True)
+

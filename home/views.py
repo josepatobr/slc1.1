@@ -1,7 +1,9 @@
 from filmes.models import Movies, MoviesWatched, Series, EpisodeWatched
 from django.shortcuts import render
 from PIL import Image
-import os
+from io import BytesIO
+from pathlib import Path
+from django.core.files.base import ContentFile
 
 
 def home(request):
@@ -25,38 +27,49 @@ def home(request):
 
 
     series = Series.objects.all()
+    recommended_movies = Movies.objects.order_by("?")[:10]
 
-    return render(
-        request,
-        "home.html",
-        {
+    contexto = {
             "series_watched": serie_watched_objects,
             "movies_watched": movies_watched_objects,
-            "serie": series,
-        },
-    )
+            "series": series,
+            "recommended_movies":recommended_movies
+    }
+    
+    return render(request, "home.html", contexto)
 
 
-def resize_and_save_poster(original_file_path, base_filename, output_dir):
-    SIZES = [400, 800, 1200]
+def resize_and_save_poster(poster_field, base_filename: str):
+    sizes = [400, 800, 1200]
+    storage = poster_field.storage
+    base_dir = Path(poster_field.name).parent
 
     try:
-        img = Image.open(original_file_path)
-    except FileNotFoundError:
-        print(f"ERRO: Arquivo original nao encontrado em {original_file_path}")
+        with poster_field.open("rb") as f:
+            img = Image.open(f)
+            img.load()
+            if img.mode in ("RGBA", "P"):
+                img = img.convert("RGB")
+    except Exception as e:
+        print(f"ERRO ao abrir imagem {poster_field.name}: {e}")
         return {}
 
     saved_paths = {}
+    orig_w, orig_h = img.size
+    if orig_w == 0 or orig_h == 0:
+        return {}
 
-    for size in SIZES:
-        width_percent = size / float(img.size[0])
-        new_height = int((float(img.size[1]) * float(width_percent)))
-        resized_img = img.resize((size, new_height), Image.LANCZOS)
-        new_filename = f"{base_filename}_{size}w.jpg"
-        save_path = os.path.join(output_dir, new_filename)
-        resized_img.save(save_path, format="JPEG", optimize=True)
-        saved_paths[f"{size}w"] = save_path
+    for size in sizes:
+        width_percent = size / float(orig_w)
+        new_height = max(1, int(float(orig_h) * width_percent))
+        resized_img = img.resize((size, new_height), Image.Resampling.LANCZOS)
 
-        print(f"Gerado: {save_path} ({size}w x {new_height}h)")
+        buffer = BytesIO()
+        resized_img.save(buffer, format="JPEG", optimize=True)
+        buffer.seek(0)
+
+        rel_name = (base_dir / f"{base_filename}_{size}w.jpg").as_posix()
+        stored_name = storage.save(rel_name, ContentFile(buffer.read()))
+        saved_paths[f"{size}w"] = stored_name
 
     return saved_paths

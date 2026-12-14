@@ -12,37 +12,27 @@ logger = logging.getLogger(__name__)
 @receiver(post_save, sender=Movies)
 def movie_post_save(sender, instance, created, **kwargs):
     if not instance.file_movie:
-        logger.error("arquivo não encontrado")
-        print("mensagem 1")
+        logger.warning("Filme #%s salvo sem arquivo de vídeo.", instance.id)
         return
+
 
     if created or not instance.duration_all:
         transaction.on_commit(
             lambda: calculate_video_duration.delay(instance.id, "movie")
         )
-    else:
-        logger.error("erro na hora da criação")
-        print("mensagem 2")
-        
+
 
     if not instance.hls_file:
         transaction.on_commit(
             lambda: process_video_hls_task.delay(instance.id, "movie")
         )
-    else: 
-        logger.error("erro ao processar para hls")
-        print("mensagem 3")
-        
+
 
     if not instance.sprite_vtt:
         transaction.on_commit(
             lambda: generate_video_sprites_task.delay(instance.id, "movie")
         )
-    else: 
-        logger.error("erro ao gerar sprites")
-        print("mensagem 4")
-        
-    
+
     
 @receiver(post_save, sender=Episode)
 def episode_post_save(sender, instance, created, **kwargs):
@@ -54,21 +44,16 @@ def episode_post_save(sender, instance, created, **kwargs):
         transaction.on_commit(
             lambda: calculate_video_duration.delay(instance.id, "episode")
         )
-    else:
-        logger.error("erro na hora da criação")
+
 
 
     if not instance.hls_file:
         transaction.on_commit(
             lambda: process_video_hls_task.delay(instance.id, "episode")
         )
-    else: 
-        logger.error("erro ao processar para hls")
 
 
     if not instance.sprite_vtt:
         transaction.on_commit(
             lambda: generate_video_sprites_task.delay(instance.id, "episode")
         )
-    else: 
-        logger.error("erro ao gerar sprites")

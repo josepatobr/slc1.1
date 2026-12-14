@@ -28,7 +28,7 @@ class CustomUser(AbstractUser):
     objects: ClassVar[UserManager] = UserManager()
 
     def __str__(self):
-        return str(self.username)
+        return str(self.full_name or self.email)
 
     @property
     def is_vip(self):

@@ -1,10 +1,14 @@
-const video = document.getElementById('Video');
+const video = document.getElementById("Video");
 
 if (video) {
-    const movieId = video.dataset.movieId; 
-    
+    const movieId = video.dataset.movieId;
+    const csrfToken =
+        video.dataset.csrfToken ||
+        document.querySelector("[name=csrfmiddlewaretoken]")?.value;
+    const counterUrl = video.dataset.counterUrl;
+
     let tempoAssistido = 0;
-    let intervalo = null; 
+    let intervalo = null;
 
     function stopCounting() {
         if (intervalo) {
@@ -14,47 +18,41 @@ if (video) {
     }
 
     function incrementWatchCount() {
-        const hasWatched = localStorage.getItem(`watched_${movieId}`);
-        
-
-        const csrfToken = video.dataset.csrfToken;
-        const counterUrl = video.dataset.counterUrl;
-
-        if (!movieId) {
-             console.error("Erro: movie.id não encontrado no dataset.");
-             return;
+        if (!movieId || !counterUrl) {
+            return;
         }
 
-        if (!hasWatched) {
+        const storageKey = `watched_${movieId}`;
+        if (localStorage.getItem(storageKey)) {
+            return;
+        }
+
         fetch(counterUrl, {
-            method: 'POST',
+            method: "POST",
             headers: {
-                'X-CSRFToken': csrfToken, 
-                'Content-Type': 'application/json'
+                "X-CSRFToken": csrfToken || "",
+                "Content-Type": "application/json",
             },
-            body: JSON.stringify({})
+            body: JSON.stringify({}),
         })
-            .then(res => {
+            .then(async (res) => {
                 if (!res.ok) {
-                    throw new Error(`Erro HTTP ${res.status}: Falha ao atualizar contador.`);
+                    throw new Error(`Erro HTTP ${res.status}: falha ao atualizar contador.`);
                 }
                 return res.json();
             })
-            .then(data => {
-                localStorage.setItem(`watched_${movieId}`, true);
-                console.log('Contador atualizado:', data.watch_count);
+            .then((data) => {
+                localStorage.setItem(storageKey, "true");
+                console.log("Contador atualizado:", data.watch_count);
             })
-            .catch(err => {
-                console.error('Erro no contador do backend:', err.message);
+            .catch((err) => {
+                console.error("Erro no contador do backend:", err.message);
             });
-        }
     }
 
-
-    // --- LISTENERS ---
-    video.addEventListener('play', () => {
+    video.addEventListener("play", () => {
         if (video.currentTime === 0) {
-             tempoAssistido = 0;
+            tempoAssistido = 0;
         }
 
         if (!intervalo) {
@@ -62,94 +60,84 @@ if (video) {
                 tempoAssistido += 1;
             }, 1000);
         }
-        
+
         incrementWatchCount();
     });
 
-    video.addEventListener('pause', () => {
+    video.addEventListener("pause", () => {
         stopCounting();
         console.log(`Assistido até agora: ${tempoAssistido} segundos`);
     });
 
-    video.addEventListener('ended', () => {
+    video.addEventListener("ended", () => {
         stopCounting();
         console.log(`Vídeo completo assistido: ${tempoAssistido} segundos`);
-
     });
 
-    video.addEventListener('seeking', stopCounting); 
-} else {
-    console.error("Elemento de vídeo com ID 'Video' não encontrado.");
+    video.addEventListener("seeking", stopCounting);
 }
 
+// Sistema de avaliação por estrelas
+document.addEventListener("DOMContentLoaded", () => {
+    const form = document.getElementById("ratingForm");
+    const messageElement = document.getElementById("ratingMessage");
 
-// sistema de estrela 
-document.addEventListener('DOMContentLoaded', function() {
-    const form = document.getElementById('ratingForm');
-    
-    const messageElement = document.getElementById('ratingMessage'); 
+    if (!form || !messageElement) return;
 
-    if (form) {
-        const radioButtons = form.querySelectorAll('input[name="nota"]');
-
-        radioButtons.forEach(radio => {
-            radio.addEventListener('change', function() {
-                submitRating(form, messageElement); 
-            });
+    const radioButtons = form.querySelectorAll('input[name="nota"]');
+    radioButtons.forEach((radio) => {
+        radio.addEventListener("change", () => {
+            submitRating(form, messageElement);
         });
-    }
+    });
 });
 
-function submitRating(formElement, messageElement) {
-    const movieIdElement = document.getElementById('movie-id');
-    if (!movieIdElement) {
-        console.error("Erro: Não foi possível encontrar o ID do filme (elemento #movie-id).");
+async function submitRating(formElement, messageElement) {
+    const movieIdElement = document.getElementById("movie-id");
+    const movieId = movieIdElement?.value || video?.dataset.movieId;
+
+    if (!movieId) {
         messageElement.textContent = "Erro de configuração: ID do filme ausente.";
+        messageElement.classList.remove("text-green-500", "text-yellow-400");
+        messageElement.classList.add("text-red-500");
         return;
     }
-    const movieId = movieIdElement.value;
 
-    const url = `/api/home/movie/${movieId}/rate/`;
-    
-    const csrfToken = formElement.querySelector('[name="csrfmiddlewaretoken"]').value;
-    const selectedNote = formElement.querySelector('input[name="nota"]:checked').value;
-    
-    const payload = JSON.stringify({
-        'nota': parseInt(selectedNote) 
-    });
-    
-    messageElement.textContent = 'Enviando avaliação...';
-    messageElement.classList.remove('text-red-500'); 
-    messageElement.classList.add('text-yellow-400');
-    
-    fetch(url, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json', 
-            'X-CSRFToken': csrfToken 
-        },
-        body: payload 
-    })
-    .then(response => {
+    const selectedRadio = formElement.querySelector('input[name="nota"]:checked');
+    if (!selectedRadio) return;
+
+    const selectedNote = parseInt(selectedRadio.value, 10);
+    const rateUrl =
+        formElement.dataset.rateUrl || `/api/movies/rate/${movieId}`;
+    const csrfToken =
+        formElement.querySelector("[name=csrfmiddlewaretoken]")?.value || "";
+
+    messageElement.textContent = "Enviando avaliação...";
+    messageElement.classList.remove("text-red-500", "text-green-500");
+    messageElement.classList.add("text-yellow-400");
+
+    try {
+        const response = await fetch(rateUrl, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": csrfToken,
+            },
+            body: JSON.stringify({ nota: selectedNote }),
+        });
+
+        const data = await response.json().catch(() => ({}));
+
         if (!response.ok) {
-            return response.json().then(errorData => {
-                 throw new Error(errorData.message || 'Falha no servidor ao processar a nota.');
-            });
+            throw new Error(data.message || `Erro HTTP ${response.status}`);
         }
-        return response.json(); 
-    })
-    .then(data => {
-        console.log('Avaliação salva com sucesso!', data);
-        messageElement.textContent = 'Nota ' + selectedNote + ' registrada! 🎉';
-        messageElement.classList.remove('text-yellow-400');
-        messageElement.classList.add('text-green-500');
-    })
-    .catch(error => {
-        console.error('Erro:', error);
-        messageElement.textContent = 'Erro ao salvar: ' + error.message;
-        messageElement.classList.remove('text-yellow-400');
-        messageElement.classList.add('text-red-500');
-    });
+
+        messageElement.textContent = `Nota ${selectedNote} registrada! 🎉`;
+        messageElement.classList.remove("text-yellow-400", "text-red-500");
+        messageElement.classList.add("text-green-500");
+    } catch (error) {
+        messageElement.textContent = `Erro ao salvar: ${error.message}`;
+        messageElement.classList.remove("text-yellow-400", "text-green-500");
+        messageElement.classList.add("text-red-500");
+    }
 }
-
-

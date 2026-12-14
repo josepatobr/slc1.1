@@ -2,7 +2,7 @@ from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.http import HttpRequest
 from django.contrib.auth.decorators import login_required
-from .models import CustomUser
+from users.models import CustomUser
 from .models import Payment
 from django.conf import settings
 import stripe
@@ -60,7 +60,7 @@ def checkout(request: HttpRequest):
 
 
 def payment_success(request):
-    return render(request, "success.html")
+    return render(request, "sucess.html")
 
 
 def payment_cancel(request):

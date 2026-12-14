@@ -7,7 +7,7 @@ import openai
 router_ia = Router()
 
 
-@router_ia.post("chat/")
+@router_ia.post("chat/", response={200: dict, 500: dict})
 def ia_detalhes(request, data: QuestionSchema):
     client = openai.Client(api_key=settings.SECRET_KEY_OPENIA)
 
@@ -30,11 +30,9 @@ def ia_detalhes(request, data: QuestionSchema):
                 {"role": "system", "content": ia_mindset},
                 {"role": "user", "content": data.question},
             ],
-            stream=True,
         )
 
         texto_resposta = response.choices[0].message.content
-        return {"response": texto_resposta}
-
+        return 200, {"response": texto_resposta}
     except Exception as e:
-        return {"response": f"erro, falha no sistema: {str(e)}"}
+        return 500, {"response": f"erro, falha no sistema: {str(e)}"}

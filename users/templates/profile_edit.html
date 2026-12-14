@@ -1,35 +1,35 @@
 {% extends 'base.html' %} 
 {% block 'body' %}
-<div class="bg-gray-900 flex items-center justify-center min-h-screen py-8">
-    <div class="bg-gray-700 p-8 rounded-xl shadow-lg w-full max-w-lg border border-gray-200">
-        <h2 class="text-2xl font-bold mb-6 text-center text-white">Editar Perfil</h2>
-        
-        <form method="POST" enctype="multipart/form-data">
-            {% csrf_token %}
+    <div class="bg-gray-900 flex items-center justify-center min-h-screen py-8">
+        <div class="bg-gray-700 p-8 rounded-xl shadow-lg w-full max-w-lg border border-gray-200">
+            <h2 class="text-2xl font-bold mb-6 text-center text-white">Editar Perfil</h2>
             
-            {% if user.profile_picture %}
-                <div class="mb-4 text-center">
-                    <label class="block text-md font-medium  text-white mb-2">Foto Atual</label>
-                    <img src="{{ user.profile_picture.url }}" class="w-24 h-24 object-cover rounded-full mx-auto border border-gray-300">
-                </div>
-            {% endif %}
+            <form method="POST" enctype="multipart/form-data">
+                {% csrf_token %}
+                
+                {% if user.profile_picture %}
+                    <div class="mb-4 text-center">
+                        <label class="block text-md font-medium  text-white mb-2">Foto Atual</label>
+                        <img src="{{ user.profile_picture.url }}" class="w-24 h-24 object-cover rounded-full mx-auto border border-gray-300">
+                    </div>
+                {% endif %}
 
-            {% for field in form %}
-                <div class="mb-3">
-                    <label for="{{ field.id_for_label }}" class="bg-gray-700 text-decoration w-full block text-md font-medium text-white">{{ field.label }}:</label>
-                    {{ field }}
-                    {% if field.errors %}
-                        <p class="text-red-500 text-xs italic">{{ field.errors }}</p>
-                    {% endif %}
-                </div>
-            {% endfor %}
+                {% for field in form %}
+                    <div class="mb-3">
+                        <label for="{{ field.id_for_label }}" class="bg-gray-700 underline w-full block text-md font-medium text-white">{{ field.label }}:</label>
+                        {{ field }}
+                        {% if field.errors %}
+                            <p class="text-red-500 text-xs italic">{{ field.errors }}</p>
+                        {% endif %}
+                    </div>
+                {% endfor %}
 
-            <button type="submit"
-                    class="w-full bg-blue-600 text-white py-2 px-4 rounded hover:bg-blue-700 transition duration-200 font-semibold mt-4">
-                Salvar Alterações
-            </button>
-            
-        </form>
+                <button type="submit"
+                        class="w-full bg-blue-600 text-white py-2 px-4 rounded hover:bg-blue-700 transition duration-200 font-semibold mt-4">
+                    Salvar Alterações
+                </button>
+                
+            </form>
+        </div>
     </div>
-</div>
 {% endblock %}

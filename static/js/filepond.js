@@ -1,9 +1,9 @@
-document.addEventListener("DOMContentLoaded", async function () {
+document.addEventListener("DOMContentLoaded", function () {
   const csrftoken = document.querySelector("[name=csrfmiddlewaretoken]")?.value;
-
   const inputs = document.querySelectorAll(".filepond-input-source");
 
   if (inputs.length === 0) return;
+
   inputs.forEach((input) => {
     const wrapper = input.closest(".s3-file-uploader");
     if (!wrapper) return;
@@ -27,7 +27,9 @@ document.addEventListener("DOMContentLoaded", async function () {
       allowMultiple: false,
       credits: false,
       server: {
-        process: (_, file, __, load, error, progress, abort) => {
+        process: (_, file, __, load, error, progress) => {
+          let isAborted = false;
+
           const processUpload = async () => {
             try {
               // 1. Initialize
@@ -49,17 +51,20 @@ document.addEventListener("DOMContentLoaded", async function () {
               if (!initResponse.ok) throw new Error("Init failed");
               const data = await initResponse.json();
 
+              if (isAborted) return;
+
               const { upload_id, parts, upload_signature } = data;
               const uploadedParts = [];
 
               // 2. Upload parts sequentially
               for (let i = 0; i < parts.length; i++) {
+                if (isAborted) return;
+
                 const part = parts[i];
-                const chunk = file.slice(
-                  parts.slice(0, i).reduce((sum, p) => sum + p.size, 0),
-                  parts.slice(0, i).reduce((sum, p) => sum + p.size, 0) +
-                    part.size,
-                );
+                const startOffset = parts
+                  .slice(0, i)
+                  .reduce((sum, p) => sum + p.size, 0);
+                const chunk = file.slice(startOffset, startOffset + part.size);
 
                 const partResponse = await fetch(part.upload_url, {
                   method: "PUT",
@@ -78,11 +83,10 @@ document.addEventListener("DOMContentLoaded", async function () {
                   etag,
                 });
 
-                const currentOffset = parts
-                  .slice(0, i + 1)
-                  .reduce((sum, p) => sum + p.size, 0);
-                progress(true, currentOffset, file.size);
+                progress(true, startOffset + part.size, file.size);
               }
+
+              if (isAborted) return;
 
               // 3. Complete upload
               const completeResponse = await fetch(completeUrl, {
@@ -98,7 +102,10 @@ document.addEventListener("DOMContentLoaded", async function () {
                 }),
               });
 
+              if (!completeResponse.ok) throw new Error("Complete failed");
               await completeResponse.json();
+
+              if (isAborted) return;
 
               // 4. Finalize
               const finalizeResponse = await fetch(finalizeUrl, {
@@ -112,12 +119,16 @@ document.addEventListener("DOMContentLoaded", async function () {
                 }),
               });
 
+              if (!finalizeResponse.ok) throw new Error("Finalize failed");
               const finalData = await finalizeResponse.json();
+
               hiddenInput.value = finalData.field_value;
               load(finalData.field_value);
-            } catch (error_) {
-              console.error("S3 File Upload: Error", error_);
-              error("Upload error");
+            } catch (err) {
+              if (!isAborted) {
+                console.error("S3 File Upload: Error", err);
+                error("Upload error");
+              }
             }
           };
 
@@ -125,7 +136,7 @@ document.addEventListener("DOMContentLoaded", async function () {
 
           return {
             abort: () => {
-              abort();
+              isAborted = true;
             },
           };
         },

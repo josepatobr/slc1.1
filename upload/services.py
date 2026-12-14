@@ -106,6 +106,10 @@ class S3MultipartManager:
 
     @classmethod
     def _iter_part_sizes(cls, file_size: int) -> Iterator[tuple[int, int]]:
+        if file_size <= 0:
+            yield 1, 0
+            return
+
         part_size = cls.part_size
         max_parts = 10_000
 

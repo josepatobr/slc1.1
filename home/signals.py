@@ -1,44 +1,41 @@
 from django.db.models.signals import post_save
 from .views import resize_and_save_poster
-from filmes.models import Serie, Movies
+from filmes.models import Series, Movies
 from django.dispatch import receiver
-import os
 
 
-@receiver(post_save, sender=(Serie, Movies))
+@receiver(post_save, sender=Series)
 def generate_responsive_posters(sender, instance, created, **kwargs):
     if not created:
         return
 
+    from .views import resize_and_save_poster
+
     poster_field = None
-
-    if sender == Serie and hasattr(instance, "serie_poster") and instance.serie_poster:
+    if sender is Series and getattr(instance, "serie_poster", None):
         poster_field = instance.serie_poster
-
-    elif sender == Movies and hasattr(instance, "poster") and instance.poster:
+    elif sender is Movies and getattr(instance, "poster", None):
         poster_field = instance.poster
 
-    if not poster_field:
-        return
-    try:
-        original_path = poster_field.path
-        output_dir = os.path.dirname(original_path)
-        base_name = f"{sender.__name__}-{instance.pk}"
-
-        paths = resize_and_save_poster(original_path, base_name, output_dir)
-    except Exception as e:
-        print(f"Erro ao processar imagem para {sender.__name__} {instance.pk}: {e}")
+    if not poster_field or not poster_field.name:
         return
 
-    if paths:
-        media_path = os.path.dirname(poster_field.url)
+    base_name = f"{sender.__name__}-{instance.pk}"
+    paths = resize_and_save_poster(poster_field, base_name)
+    if not paths:
+        return
 
-        instance.poster_400w = os.path.join(media_path, paths.get("400w", ""))
-        instance.poster_800w = os.path.join(media_path, paths.get("800w", ""))
-        instance.poster_1200w = os.path.join(media_path, paths.get("1200w", ""))
+    field_map = {
+        "400w": "poster_400w",
+        "800w": "poster_800w",
+        "1200w": "poster_1200w",
+    }
+    update_fields = []
+    for key, attr_name in field_map.items():
+        if key in paths and hasattr(instance, attr_name):
+            setattr(instance, attr_name, paths[key])
+            update_fields.append(attr_name)
 
-        instance.save(update_fields=["poster_400w", "poster_800w", "poster_1200w"])
-
-        print(
-            f"Sucesso: Pôsteres responsivos gerados e salvos para {sender.__name__} {instance.pk}"
-        )
+    if update_fields:
+        instance.save(update_fields=update_fields)
+        

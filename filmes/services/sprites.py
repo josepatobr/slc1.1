@@ -134,7 +134,7 @@ def _upload_hls_files(obj, output_dir, model_type):
     master_playlist_path = None
 
     try:
-        for root, dirs, files in os.walk(output_dir):
+        for root, files in os.walk(output_dir):
             for filename in files:
                 local_path = os.path.join(root, filename)
                 s3_key = f"{s3_prefix}/{filename}"
@@ -162,7 +162,7 @@ def _upload_hls_files(obj, output_dir, model_type):
         return None
 
 
-def generate_video_sprites(obj, input_path, temp_dir):
+def generate_video_sprites(input_path, temp_dir):
     interval = 10
     thumb_width = 160
     columns = 5
